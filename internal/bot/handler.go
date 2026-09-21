@@ -11,6 +11,7 @@ import (
 
 	"github.com/k0ry/TeleLamaBot/internal/llm"
 	"github.com/k0ry/TeleLamaBot/internal/telegram"
+	"github.com/k0ry/TeleLamaBot/internal/usage"
 )
 
 const telegramMessageLimit = 4096
@@ -33,6 +34,9 @@ type Handler struct {
 	allowedModels   map[string]struct{}
 	requestTimeout  time.Duration
 	logger          *slog.Logger
+	documents       *DocumentFeatures
+	usage           *usage.Store
+	usageAdmins     map[int64]struct{}
 }
 
 func NewHandler(
@@ -67,19 +71,32 @@ func (h *Handler) Handle(ctx context.Context, update telegram.Update) {
 	if !Eligible(update) {
 		return
 	}
+	if h.documents != nil && h.handleDocuments(ctx, update) {
+		return
+	}
 	message := update.Message
 	text := strings.TrimSpace(message.Text)
+	if text == "" {
+		return
+	}
 	userID := message.From.ID
 	chatID := message.Chat.ID
 
-	if handled := h.handleCommand(ctx, chatID, userID, text); handled {
+	if handled := h.handleCommand(ctx, chatID, userID, message.Chat.Type, text); handled {
 		return
 	}
 
 	model := h.currentModel(userID)
 	startedAt := time.Now()
 	requestCtx, cancel := context.WithTimeout(ctx, h.requestTimeout)
-	response, err := h.llm.Generate(requestCtx, model, text)
+	status := "error"
+	requestCtx, task := h.startUsageTask(requestCtx, userID, model, "generate")
+	if task != nil {
+		requestCtx = usage.WithTurn(requestCtx, 1)
+		requestCtx = usage.WithPurpose(requestCtx, "generate")
+		defer func() { task.Finish(status) }()
+	}
+	response, _, err := h.llm.Generate(requestCtx, model, text)
 	cancel()
 
 	log := h.logger.With(
@@ -106,6 +123,7 @@ func (h *Handler) Handle(ctx context.Context, update telegram.Update) {
 		}
 		return
 	}
+	status = "done"
 
 	if err := h.send(ctx, chatID, response); err != nil {
 		log.Error("failed to send model response", "error", err, "response_length", len([]rune(response)))
@@ -132,10 +150,10 @@ func Eligible(update telegram.Update) bool {
 	return update.Message != nil &&
 		update.Message.From != nil &&
 		update.Message.Chat.ID != 0 &&
-		strings.TrimSpace(update.Message.Text) != ""
+		(strings.TrimSpace(update.Message.Text) != "" || update.Message.Document != nil)
 }
 
-func (h *Handler) handleCommand(ctx context.Context, chatID, userID int64, text string) bool {
+func (h *Handler) handleCommand(ctx context.Context, chatID, userID int64, chatType, text string) bool {
 	fields := strings.Fields(text)
 	if len(fields) == 0 || !strings.HasPrefix(fields[0], "/") {
 		return false
@@ -147,11 +165,13 @@ func (h *Handler) handleCommand(ctx context.Context, chatID, userID int64, text 
 
 	switch command {
 	case "/start":
-		h.send(ctx, chatID, "Отправьте текст, и я передам его языковой модели.\nКаждый запрос обрабатывается независимо, без истории диалога.\n\nКоманды:\n/models — доступные модели\n/model — текущая модель\n/model <имя> — выбрать модель")
+		h.send(ctx, chatID, startHelp)
 	case "/models":
 		h.send(ctx, chatID, h.modelsMessage(userID))
 	case "/model":
 		h.handleModelCommand(ctx, chatID, userID, fields)
+	case "/usage":
+		h.handleUsage(ctx, chatID, userID, chatType, fields)
 	default:
 		h.send(ctx, chatID, "Неизвестная команда. Используйте /start для справки.")
 	}

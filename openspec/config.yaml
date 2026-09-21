@@ -1,0 +1,55 @@
+schema: spec-driven
+
+context: |
+  TeleLamaBot is a Go 1.22+ Telegram bot (module github.com/k0ry/TeleLamaBot).
+  It forwards user messages to a local LLM (Ollama /api/chat or OpenAI-compatible vLLM) and replies in the same chat.
+
+  Tech stack:
+  - Go standard library for Telegram Bot API over net/http. Do not add a Telegram SDK or extra HTTP client libraries.
+  - Config from .env and environment variables.
+  - Makefile targets: build, run, test, vet, eval. Tests: `go test -race`; CGO/sqlite-vec needs a C compiler.
+  - Entry point: cmd/bot. Packages live under internal/.
+
+  Architecture:
+  - telegram: Telegram HTTP API and DTOs only.
+  - llm: Ollama/vLLM clients and chat/tool-calling.
+  - config: env loading; no dependency on other internal packages.
+  - bot: message routing, commands, document upload UX.
+  - modelstore: in-memory per-user model selection.
+  - documents, chunking, embeddings, storage, rag, agent: document Q&A (in progress).
+
+  Conventions:
+  - Code, identifiers, and comments in English. User-facing Telegram text and README/SPECIFICATION.md are in Russian.
+  - Keep packages small and dependency direction as in SPECIFICATION.md.
+  - Unit tests use fakes; do not call live Telegram or LLM APIs.
+  - Telegram messages longer than 4096 characters must be split.
+  - Secrets (bot token) must never appear in logs or error messages.
+
+  Durable product docs: SPECIFICATION.md (MVP), README.md, RAG_IMPLEMENTATION_PLAN.md (document Q&A direction).
+  OpenSpec main specs should describe current intended behavior, not copy those docs wholesale.
+
+rules:
+  proposal:
+    - State non-goals explicitly.
+    - Prefer extending existing packages over new top-level modules.
+    - Do not introduce Telegram SDKs or generic RAG frameworks.
+  specs:
+    - Requirements must be observable from Telegram, config, or package APIs.
+    - Keep SHALL/MUST and structural headings in English.
+  design:
+    - Name the internal packages that change and the dependency direction.
+    - Call out CGO/sqlite-vec, user isolation, and timeout/retry behavior when relevant.
+  tasks:
+    - Small, independently testable steps.
+    - Include unit tests with fakes for each behavior change.
+  apply:
+    - After implementation, `make test` and `make vet` must pass.
+
+operations:
+  apply:
+    guidance:
+      - Keep the diff scoped to the current change; do not expand into unrelated RAG or agent work.
+      - Summarize test commands actually run.
+  archive:
+    guidance:
+      - Merge delta specs into main specs without copying design or task notes.

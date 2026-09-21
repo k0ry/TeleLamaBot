@@ -1,0 +1,5 @@
+Security procedures
+
+A suspected data breach must be reported to the security team within 1 hour of discovery.
+Multi-factor authentication is mandatory for all company accounts.
+Visitors must be accompanied by an employee inside the office.

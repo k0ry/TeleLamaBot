@@ -10,6 +10,21 @@ import (
 	"time"
 )
 
+func TestFileBaseURLFromBotAPI(t *testing.T) {
+	client := New("TOKEN", nil)
+	if client.baseURL != "https://api.telegram.org/botTOKEN" {
+		t.Fatalf("baseURL = %q", client.baseURL)
+	}
+	if client.fileBaseURL != "https://api.telegram.org/file/botTOKEN" {
+		t.Fatalf("fileBaseURL = %q", client.fileBaseURL)
+	}
+
+	testClient := NewWithBaseURL("http://127.0.0.1:12345", nil)
+	if testClient.fileBaseURL != "http://127.0.0.1:12345" {
+		t.Fatalf("test fileBaseURL = %q", testClient.fileBaseURL)
+	}
+}
+
 func TestGetUpdates(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/getUpdates" || r.Method != http.MethodPost {

@@ -1,0 +1,11 @@
+[
+  {"question":"How many paid vacation days are provided each year?","expected_source":"vacation_policy.md","expected_text":"25 paid vacation days"},
+  {"question":"How much notice must I give when resigning?","expected_source":"employee_handbook.txt","expected_text":"30 calendar days"},
+  {"question":"Сколько дополнительных оплачиваемых выходных дают для волонтёрства?","expected_source":"benefits.md","expected_text":"2 дополнительных оплачиваемых выходных"},
+  {"question":"How quickly must I report a suspected data breach?","expected_source":"security.txt","expected_text":"within 1 hour"},
+  {"question":"What is the maximum hotel reimbursement per night?","expected_source":"travel.md","expected_text":"120 euros per night"},
+  {"question":"Can unused annual leave be carried over to the next year?","expected_source":"vacation_policy.md","expected_text":"Up to 5 unused vacation days"},
+  {"question":"Какую сумму компания возмещает за занятия спортом?","expected_source":"benefits.md","expected_text":"3000 рублей в месяц"},
+  {"question":"What is the CEO's personal phone number?","expected_source":"","expected_text":"","unanswerable":true},
+  {"question":"Какого цвета стены в кабинете генерального директора?","expected_source":"","expected_text":"","unanswerable":true}
+]

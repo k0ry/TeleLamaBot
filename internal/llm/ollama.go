@@ -21,7 +21,7 @@ func NewOllama(baseURL string, httpClient *http.Client) *OllamaClient {
 	}
 }
 
-func (c *OllamaClient) Generate(ctx context.Context, model, prompt string) (string, error) {
+func (c *OllamaClient) Generate(ctx context.Context, model, prompt string) (string, Usage, error) {
 	payload := struct {
 		Model    string        `json:"model"`
 		Messages []chatMessage `json:"messages"`
@@ -32,14 +32,16 @@ func (c *OllamaClient) Generate(ctx context.Context, model, prompt string) (stri
 		Stream:   false,
 	}
 	var response struct {
-		Message chatMessage `json:"message"`
+		Message         chatMessage `json:"message"`
+		PromptEvalCount int         `json:"prompt_eval_count"`
+		EvalCount       int         `json:"eval_count"`
 	}
 	if err := postJSON(ctx, c.httpClient, c.endpoint, "", payload, &response); err != nil {
-		return "", err
+		return "", Usage{}, err
 	}
 	content := strings.TrimSpace(response.Message.Content)
 	if content == "" {
-		return "", ErrEmptyResponse
+		return "", Usage{}, ErrEmptyResponse
 	}
-	return content, nil
+	return content, Usage{InputTokens: response.PromptEvalCount, OutputTokens: response.EvalCount}, nil
 }

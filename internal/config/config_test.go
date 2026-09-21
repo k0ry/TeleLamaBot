@@ -33,6 +33,36 @@ func TestLoadValidConfiguration(t *testing.T) {
 	if cfg.MaxConcurrentRequests != 3 || cfg.LogLevel != slog.LevelDebug {
 		t.Fatalf("unexpected concurrency or log level: %+v", cfg)
 	}
+	if cfg.UsageDBPath != "data/usage.sqlite" || len(cfg.UsageAdminIDs) != 0 {
+		t.Fatalf("unexpected usage defaults: %+v", cfg)
+	}
+}
+
+func TestLoadUsageSettings(t *testing.T) {
+	setRequiredEnvironment(t)
+	t.Setenv("USAGE_DB_PATH", "tmp/usage.sqlite")
+	t.Setenv("USAGE_ADMIN_IDS", "111, 222")
+	cfg, err := Load(filepath.Join(t.TempDir(), "missing.env"))
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.UsageDBPath != "tmp/usage.sqlite" {
+		t.Fatalf("UsageDBPath = %q", cfg.UsageDBPath)
+	}
+	if !reflect.DeepEqual(cfg.UsageAdminIDs, []int64{111, 222}) {
+		t.Fatalf("UsageAdminIDs = %#v", cfg.UsageAdminIDs)
+	}
+}
+
+func TestLoadRejectsInvalidUsageAdminIDs(t *testing.T) {
+	setRequiredEnvironment(t)
+	for _, value := range []string{"abc", "1,x", "1,"} {
+		t.Setenv("USAGE_ADMIN_IDS", value)
+		_, err := Load(filepath.Join(t.TempDir(), "missing.env"))
+		if err == nil || !strings.Contains(err.Error(), "USAGE_ADMIN_IDS") {
+			t.Fatalf("USAGE_ADMIN_IDS=%q error = %v", value, err)
+		}
+	}
 }
 
 func TestLoadDotEnvDoesNotOverrideEnvironment(t *testing.T) {
@@ -106,4 +136,6 @@ func setRequiredEnvironment(t *testing.T) {
 	t.Setenv("LLM_REQUEST_TIMEOUT", "")
 	t.Setenv("MAX_CONCURRENT_REQUESTS", "")
 	t.Setenv("LOG_LEVEL", "")
+	t.Setenv("USAGE_DB_PATH", "")
+	t.Setenv("USAGE_ADMIN_IDS", "")
 }

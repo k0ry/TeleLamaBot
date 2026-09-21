@@ -29,16 +29,19 @@ func TestOllamaGenerate(t *testing.T) {
 			t.Errorf("unexpected message: %+v", request.Messages[0])
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"message":{"role":"assistant","content":"world"}}`))
+		_, _ = w.Write([]byte(`{"message":{"role":"assistant","content":"world"},"prompt_eval_count":11,"eval_count":3}`))
 	}))
 	defer server.Close()
 
-	response, err := NewOllama(server.URL, server.Client()).Generate(context.Background(), "llama3.2", "hello")
+	response, usage, err := NewOllama(server.URL, server.Client()).Generate(context.Background(), "llama3.2", "hello")
 	if err != nil {
 		t.Fatalf("Generate() error = %v", err)
 	}
 	if response != "world" {
 		t.Fatalf("response = %q", response)
+	}
+	if usage.InputTokens != 11 || usage.OutputTokens != 3 || usage.CachedTokens != 0 {
+		t.Fatalf("usage = %+v", usage)
 	}
 }
 
@@ -59,16 +62,19 @@ func TestVLLMGenerateWithAuthorization(t *testing.T) {
 		if len(request.Messages) != 1 || request.Messages[0].Content != "hello" {
 			t.Errorf("messages = %+v", request.Messages)
 		}
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"answer"}}]}`))
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"answer"}}],"usage":{"prompt_tokens":20,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":7},"completion_tokens_details":{"reasoning_tokens":2}}}`))
 	}))
 	defer server.Close()
 
-	response, err := NewVLLM(server.URL, "secret", server.Client()).Generate(context.Background(), "model", "hello")
+	response, usage, err := NewVLLM(server.URL, "secret", server.Client()).Generate(context.Background(), "model", "hello")
 	if err != nil {
 		t.Fatalf("Generate() error = %v", err)
 	}
 	if response != "answer" {
 		t.Fatalf("response = %q", response)
+	}
+	if usage.InputTokens != 20 || usage.OutputTokens != 4 || usage.CachedTokens != 7 || usage.ReasoningTokens != 2 {
+		t.Fatalf("usage = %+v", usage)
 	}
 }
 
@@ -78,7 +84,7 @@ func TestGenerateReturnsHTTPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := NewOllama(server.URL, server.Client()).Generate(context.Background(), "model", "hello")
+	_, _, err := NewOllama(server.URL, server.Client()).Generate(context.Background(), "model", "hello")
 	var httpErr *HTTPError
 	if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("Generate() error = %v", err)
@@ -91,7 +97,7 @@ func TestGenerateRejectsEmptyResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := NewVLLM(server.URL, "", server.Client()).Generate(context.Background(), "model", "hello")
+	_, _, err := NewVLLM(server.URL, "", server.Client()).Generate(context.Background(), "model", "hello")
 	if !errors.Is(err, ErrEmptyResponse) {
 		t.Fatalf("Generate() error = %v", err)
 	}

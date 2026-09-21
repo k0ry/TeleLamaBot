@@ -15,9 +15,10 @@ import (
 const maxResponseSize = 10 * 1024 * 1024
 
 type Client struct {
-	httpClient *http.Client
-	baseURL    string
-	sleep      func(context.Context, time.Duration) error
+	httpClient  *http.Client
+	baseURL     string
+	fileBaseURL string
+	sleep       func(context.Context, time.Duration) error
 }
 
 type APIError struct {
@@ -46,11 +47,22 @@ func NewWithBaseURL(baseURL string, httpClient *http.Client) *Client {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
+	baseURL = strings.TrimRight(baseURL, "/")
 	return &Client{
-		httpClient: httpClient,
-		baseURL:    strings.TrimRight(baseURL, "/"),
-		sleep:      wait,
+		httpClient:  httpClient,
+		baseURL:     baseURL,
+		fileBaseURL: fileBaseURLFromAPI(baseURL),
+		sleep:       wait,
 	}
+}
+
+// Telegram serves Bot API methods at .../bot<token> and file downloads at .../file/bot<token>.
+// Test servers without /bot keep the same origin for both.
+func fileBaseURLFromAPI(baseURL string) string {
+	if i := strings.LastIndex(baseURL, "/bot"); i >= 0 {
+		return baseURL[:i] + "/file" + baseURL[i:]
+	}
+	return baseURL
 }
 
 func (c *Client) GetUpdates(ctx context.Context, offset int64, timeout time.Duration) ([]Update, error) {

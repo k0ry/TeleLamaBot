@@ -15,6 +15,7 @@ import (
 	"github.com/k0ry/TeleLamaBot/internal/llm"
 	"github.com/k0ry/TeleLamaBot/internal/modelstore"
 	"github.com/k0ry/TeleLamaBot/internal/telegram"
+	"github.com/k0ry/TeleLamaBot/internal/usage"
 )
 
 func main() {
@@ -47,6 +48,14 @@ func run() error {
 		return fmt.Errorf("unsupported LLM provider %q", cfg.LLMProvider)
 	}
 
+	usageStore, usageErr := usage.Open(cfg.UsageDBPath)
+	if usageErr != nil {
+		logger.Error("usage database unavailable", "error", usageErr)
+	} else {
+		defer usageStore.Close()
+		llmClient = usage.WrapGenerate(llmClient, usageStore, logger)
+	}
+
 	store := modelstore.New()
 	handler := bot.NewHandler(
 		telegramClient,
@@ -57,6 +66,7 @@ func run() error {
 		cfg.LLMRequestTimeout,
 		logger.With("component", "handler", "provider", cfg.LLMProvider),
 	)
+	handler.EnableUsage(usageStore, cfg.UsageAdminIDs)
 	runner := bot.NewRunner(
 		telegramClient,
 		handler,

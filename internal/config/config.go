@@ -27,6 +27,9 @@ type Config struct {
 	LLMRequestTimeout     time.Duration
 	MaxConcurrentRequests int
 	LogLevel              slog.Level
+
+	UsageDBPath   string
+	UsageAdminIDs []int64
 }
 
 func Load(dotEnvPath string) (Config, error) {
@@ -50,6 +53,10 @@ func Load(dotEnvPath string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	adminIDs, err := parseAdminIDs(os.Getenv("USAGE_ADMIN_IDS"))
+	if err != nil {
+		return Config{}, err
+	}
 
 	cfg := Config{
 		TelegramToken:         strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN")),
@@ -62,6 +69,8 @@ func Load(dotEnvPath string) (Config, error) {
 		LLMRequestTimeout:     requestTimeout,
 		MaxConcurrentRequests: maxConcurrent,
 		LogLevel:              logLevel,
+		UsageDBPath:           envOrDefault("USAGE_DB_PATH", "data/usage.sqlite"),
+		UsageAdminIDs:         adminIDs,
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -232,6 +241,32 @@ func envOrDefault(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func parseAdminIDs(value string) ([]int64, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	parts := strings.Split(value, ",")
+	ids := make([]int64, 0, len(parts))
+	seen := make(map[int64]struct{}, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			return nil, fmt.Errorf("USAGE_ADMIN_IDS contains an empty id")
+		}
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || id == 0 {
+			return nil, fmt.Errorf("USAGE_ADMIN_IDS must be comma-separated Telegram user ids")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 func parseLogLevel(value string) (slog.Level, error) {

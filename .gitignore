@@ -5,3 +5,5 @@ TeleLamaBot
 telelamabot
 internal/.DS_Store
 .DS_Store
+data/*.sqlite
+data/*.sqlite-*

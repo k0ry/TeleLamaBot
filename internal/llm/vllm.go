@@ -23,7 +23,7 @@ func NewVLLM(baseURL, apiKey string, httpClient *http.Client) *VLLMClient {
 	}
 }
 
-func (c *VLLMClient) Generate(ctx context.Context, model, prompt string) (string, error) {
+func (c *VLLMClient) Generate(ctx context.Context, model, prompt string) (string, Usage, error) {
 	payload := struct {
 		Model    string        `json:"model"`
 		Messages []chatMessage `json:"messages"`
@@ -37,16 +37,17 @@ func (c *VLLMClient) Generate(ctx context.Context, model, prompt string) (string
 		Choices []struct {
 			Message chatMessage `json:"message"`
 		} `json:"choices"`
+		Usage openAIUsage `json:"usage"`
 	}
 	if err := postJSON(ctx, c.httpClient, c.endpoint, c.apiKey, payload, &response); err != nil {
-		return "", err
+		return "", Usage{}, err
 	}
 	if len(response.Choices) == 0 {
-		return "", ErrEmptyResponse
+		return "", Usage{}, ErrEmptyResponse
 	}
 	content := strings.TrimSpace(response.Choices[0].Message.Content)
 	if content == "" {
-		return "", ErrEmptyResponse
+		return "", Usage{}, ErrEmptyResponse
 	}
-	return content, nil
+	return content, response.Usage.Usage(), nil
 }
